@@ -6,7 +6,7 @@
   var SHEET_ID = "1LYA7rcvZS2gmGEtShluwEh4236Phnnwz-90O4X6YhQ0";
   var HOJA_OPCIONES = "Opciones";
   var HOJA_MENU = "Menú";
-  var WHATSAPP = "5491177352940";
+  var WHATSAPP = "5491133169458";
   var PRECIOS = { ejecutivo: 24000, corporativo: 26000 };
   var NOMBRES = { ejecutivo: "Menú Ejecutivo", corporativo: "Menú Corporativo" };
   var AVISO_DELIVERY = "El horario de delivery es de 20 a 23 hs. Ahora estamos fuera de horario, pero podés hacer tu pedido igual.";
