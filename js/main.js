@@ -5,7 +5,7 @@
   /* decorative side leaves (subtle SVG, low opacity) */
   var leafSvg =
     "<svg xmlns='http://www.w3.org/2000/svg' width='90' height='220' viewBox='0 0 90 220'>" +
-    "<g fill='none' stroke='%23DEC9B8' stroke-width='1.6'>" +
+    "<g fill='none' stroke='#DEC9B8' stroke-width='1.6'>" +
     "<path d='M45 10 C20 40 18 80 45 108 C72 80 70 40 45 10 Z'/>" +
     "<path d='M45 108 L45 205' />" +
     "<path d='M45 128 C30 134 24 146 24 160 M45 128 C60 134 66 146 66 160 M45 158 C34 163 29 172 29 184 M45 158 C56 163 61 172 61 184'/>" +
@@ -33,11 +33,21 @@
     burger.setAttribute("aria-expanded", String(open));
     document.body.classList.toggle("menu-locked", open);
   }
-  burger.addEventListener("click", function () { setMenu(true); });
-  closeBtn.addEventListener("click", function () { setMenu(false); });
+  function openMenu() {
+    setMenu(true);
+    setTimeout(function () { closeBtn.focus(); }, 50);
+  }
+  function closeMenu() {
+    if (!overlay.classList.contains("is-open")) return;
+    setMenu(false);
+    burger.focus();
+  }
+  burger.addEventListener("click", openMenu);
+  closeBtn.addEventListener("click", closeMenu);
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") setMenu(false);
+    if (e.key === "Escape") closeMenu();
   });
+  window.addEventListener("pageshow", function () { setMenu(false); });
   overlay.addEventListener("click", function (e) {
     if (e.target === overlay) setMenu(false);
   });
@@ -69,101 +79,83 @@
     })();
   }
 
-  /* hero crossfade slider */
-  var heroSlider = document.getElementById("hero-slider");
-  if (heroSlider) {
-    var heroSrcs = ["assets/Lugar/lugar-2.jpg", "assets/Lugar/lugar-3.jpg"];
-    var slides = [];
-    heroSrcs.forEach(function (src) {
-      var d = document.createElement("div");
-      d.className = "slide";
-      var img = document.createElement("img");
-      img.src = src;
-      img.alt = "";
-      img.onerror = function () { d.remove(); };
-      d.appendChild(img);
-      heroSlider.appendChild(d);
-      slides.push(d);
-    });
-    var cur = 0, started = false;
-    function startRot() {
-      if (started || !slides.length) return;
-      started = true;
-      slides[0].classList.add("is-active");
-      if (slides.length > 1) {
-        setInterval(function () {
-          slides[cur].classList.remove("is-active");
-          cur = (cur + 1) % slides.length;
-          slides[cur].classList.add("is-active");
-        }, 5200);
-      }
-    }
-    Promise.all(heroSrcs.map(function (s) {
-      return new Promise(function (res) {
-        var im = new Image();
-        im.onload = res; im.onerror = res; im.src = s;
-      });
-    })).then(startRot);
-    if (!slides.length) startRot();
-  }
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* rotating "stack" images in El Lugar */
-  document.querySelectorAll("[data-rot]").forEach(function (img) {
-    var base = img.getAttribute("data-rot");       // e.g. assets/Lugar/lugar-2.jpg
-    var m = base.match(/^(.*)-(\d+)\.jpg$/);
-    if (!m) return;
-    var sibling = m[1] + "-" + (parseInt(m[2], 10) + 1) + ".jpg"; // hermana numerada (lugar-2 <-> lugar-3)
-    var list = [base], idx = 0;
-    var probe = new Image();
-    probe.onload = function () { list.push(sibling); start(); };
-    probe.onerror = start;
-    probe.src = sibling;
-    function start() {
-      if (list.length < 2) return;
-      setInterval(function () {
+  /* fotos del lugar: alimentan el hero y las dos fotos de "El lugar" */
+  var heroSlider = document.getElementById("hero-slider");
+  var slides = [], cur = 0, lugar = [];
+  discover("assets/Lugar/lugar", 12, function (src) {
+    lugar.push(src);
+    if (!heroSlider) return;
+    var d = document.createElement("div");
+    d.className = slides.length ? "slide" : "slide is-active";
+    var img = document.createElement("img");
+    img.src = src;
+    img.alt = "";
+    d.appendChild(img);
+    heroSlider.appendChild(d);
+    slides.push(d);
+  });
+
+  if (!reduceMotion) {
+    setInterval(function () {
+      if (slides.length < 2) return;
+      slides[cur].classList.remove("is-active");
+      cur = (cur + 1) % slides.length;
+      slides[cur].classList.add("is-active");
+    }, 5200);
+
+    /* cada marco arranca en una foto distinta y avanzan juntos, así nunca se repiten */
+    var frames = Array.prototype.slice.call(document.querySelectorAll("[data-rot]"));
+    var step = 0;
+    setInterval(function () {
+      if (lugar.length < 2) return;
+      step++;
+      frames.forEach(function (img) {
+        var first = lugar.indexOf(img.getAttribute("data-rot"));
+        if (first < 0) return;
         img.style.opacity = "0";
         setTimeout(function () {
-          idx = (idx + 1) % list.length;
-          img.src = list[idx];
-          img.style.transition = "opacity 1.2s ease";
+          img.src = lugar[(first + step) % lugar.length];
           img.style.opacity = "1";
         }, 1100);
-      }, 6000);
-    }
-    img.style.transition = "opacity 1.1s ease";
-  });
+      });
+    }, 6000);
+  }
 
   /* food gallery */
   var gallery = document.getElementById("gallery-comida");
   if (gallery) {
-    var pool = [];
+    var SLOTS = 4;
+    var queue = [];   // fotos que todavía no se están mostrando
+    var slot = 0;
     discover("assets/Comida/comida", 12, function (src) {
+      if (gallery.children.length >= SLOTS) { queue.push(src); return; }
       var item = document.createElement("div");
       item.className = "g-item";
       var img = document.createElement("img");
       img.src = src;
       img.alt = "Plato de Barro Comedor";
       img.loading = "lazy";
-      img.style.transition = "opacity 1.1s ease";
       item.appendChild(img);
       gallery.appendChild(item);
-      pool.push(src);
-      if (pool.length === 4) {
-        // gentle crossfade rotation among the loaded food images
-        setInterval(function () {
-          var imgs = gallery.querySelectorAll(".g-item img");
-          if (!imgs.length) return;
-          var im = imgs[Math.floor(Math.random() * imgs.length)];
-          var next = pool[Math.floor(Math.random() * pool.length)];
-          if (im.getAttribute("src") === next) return;
-          im.style.opacity = "0";
-          setTimeout(function () {
-            im.src = next;
-            im.style.opacity = "1";
-          }, 1050);
-        }, 4200);
-      }
     });
+
+    if (!reduceMotion) {
+      // rota las fotos que no están a la vista, sin repetir
+      setInterval(function () {
+        if (!queue.length) return;
+        var im = gallery.querySelectorAll(".g-item img")[slot];
+        slot = (slot + 1) % SLOTS;
+        var next = queue.shift();
+        queue.push(im.getAttribute("src"));
+        im.style.opacity = "0";
+        setTimeout(function () {
+          im.src = next;
+          im.style.opacity = "1";
+        }, 1600);
+      }, 4200);
+    }
   }
 
   document.getElementById("year").textContent = new Date().getFullYear();
