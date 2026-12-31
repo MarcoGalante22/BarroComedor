@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hacer un pedido — Barro Comedor</title>
+<meta name="description" content="Hacé tu pedido en Barro Comedor: cocina al horno de barro y leña. Pedidos por WhatsApp de 20 a 23 hs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="pedido">
+
+<header class="site-header is-solid">
+  <button class="burger" id="burger" aria-label="Abrir menú" aria-expanded="false" aria-controls="overlay-menu">
+    <span></span><span></span><span></span>
+  </button>
+  <a class="brand" href="index.html">Barro<span>Comedor</span></a>
+  <div class="header-social">
+    <a href="https://www.instagram.com/barrocomedor" target="_blank" rel="noopener" aria-label="Instagram @barrocomedor">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"/></svg>
+    </a>
+    <a href="https://wa.me/541133169458" target="_blank" rel="noopener" aria-label="WhatsApp 011 3316-9458">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12.04 2a9.9 9.9 0 0 0-8.57 14.86L2 22l5.3-1.39A9.93 9.93 0 1 0 12.04 2Zm0 1.8a8.1 8.1 0 1 1-4.13 15.07l-.3-.18-3.12.82.83-3.04-.2-.31A8.1 8.1 0 0 1 12.04 3.8Zm-3.1 4.03c-.18 0-.47.07-.72.34-.24.27-.94.92-.94 2.24 0 1.32.96 2.6 1.1 2.78.13.18 1.88 3.01 4.65 4.1 2.3.9 2.77.72 3.27.68.5-.05 1.6-.65 1.83-1.28.22-.63.22-1.17.15-1.28-.06-.11-.24-.18-.5-.31-.27-.14-1.6-.79-1.85-.88-.25-.09-.43-.13-.61.14-.18.27-.7.88-.86 1.06-.16.18-.32.2-.59.07a7.4 7.4 0 0 1-2.18-1.35 8.2 8.2 0 0 1-1.51-1.88c-.16-.27-.02-.42.12-.56.12-.12.27-.32.4-.48.14-.16.18-.27.27-.45.09-.18.05-.34-.02-.48-.07-.13-.6-1.46-.83-2-.2-.47-.41-.48-.57-.49l-.62-.03Z"/></svg>
+    </a>
+  </div>
+</header>
+
+<nav class="overlay-menu" id="overlay-menu" aria-hidden="true">
+  <button class="overlay-close" id="overlay-close" aria-label="Cerrar menú">
+    <svg viewBox="0 0 24 24" width="26" height="26" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M5 5l14 14M19 5L5 19"/></svg>
+  </button>
+  <ul>
+    <li><a href="index.html"><em>01</em>Inicio</a></li>
+    <li><a href="pedido.html"><em>02</em>Realizar un pedido</a></li>
+    <li><a href="menu.html"><em>03</em>Ver el menú</a></li>
+    <li><a href="https://wa.me/541133169458?text=Hola%20Barro%20Comedor%2C%20quiero%20reservar%20una%20mesa." target="_blank" rel="noopener"><em>04</em>Reservar una mesa</a></li>
+  </ul>
+  <p class="overlay-foot">Horno de barro y leña · Caseros</p>
+</nav>
+
+<main class="menu-page">
+  <div class="container">
+    <div class="menu-header">
+      <p class="kicker">Barro Comedor</p>
+      <h1>Hacer un pedido</h1>
+      <p class="menu-sub" id="menu-sub"></p>
+    </div>
+
+    <p class="aviso" id="aviso" role="status" hidden></p>
+
+    <div class="menu-loading" id="menu-loading">Cargando la carta…</div>
+    <div class="menu-error" id="menu-error" hidden>
+      <p>No pudimos cargar la carta en este momento. Probá de nuevo en unos segundos.</p>
+      <button class="btn btn-dark" id="retry-btn">Reintentar</button>
+    </div>
+
+    <div id="menu-content" hidden>
+      <nav class="cat-bar" id="cat-bar" aria-label="Categorías de la carta"></nav>
+      <div class="menu-list" id="menu-list"></div>
+    </div>
+  </div>
+</main>
+
+<!-- cart bar -->
+<div class="cart-bar" id="cart-bar" hidden>
+  <span class="cart-total" id="cart-total">Total: $0</span>
+  <span class="cart-count" id="cart-count"></span>
+  <button class="btn btn-solid" id="cart-order-btn">Pedir</button>
+</div>
+
+<!-- order modal -->
+<div class="modal-backdrop" id="order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
+  <div class="modal">
+    <button class="modal-close" id="modal-close" aria-label="Cerrar">
+      <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M5 5l14 14M19 5L5 19"/></svg>
+    </button>
+    <h3 id="order-modal-title">Tu pedido</h3>
+    <p class="modal-sub">Revisá tu pedido y completá tus datos. Lo enviamos por WhatsApp, solo tenés que apretar “enviar”.</p>
+    <p class="aviso" id="modal-aviso" hidden></p>
+    <ul class="order-summary" id="order-summary"></ul>
+    <label for="f-nombre">Nombre</label>
+    <input type="text" id="f-nombre" autocomplete="name" placeholder="Tu nombre">
+    <p class="error-msg" id="err-nombre">Ingresá tu nombre.</p>
+
+    <label for="f-direccion">Dirección de entrega</label>
+    <input type="text" id="f-direccion" autocomplete="street-address" placeholder="Calle, número, piso/depto, localidad">
+    <p class="error-msg" id="err-direccion">Ingresá la dirección de entrega.</p>
+
+    <label for="f-aclaracion">Aclaraciones (opcional)</label>
+    <textarea id="f-aclaracion" placeholder="Sobre el pedido o la dirección"></textarea>
+
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="modal-cancel">Seguir agregando</button>
+      <button class="btn btn-solid" id="modal-send">Enviar por WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/menu.js"></script>
+</body>
+</html>

@@ -1,8 +1,7 @@
-/* Barro Comedor — menu (Google Sheets driven) */
+/* Barro Comedor — menu & pedido (Google Sheets driven) */
 (function () {
   "use strict";
 
-// 1. Reemplazá SHEET_BASE, URL_OPCIONES y URL_MENU al inicio de menu.js:
   var SHEET_ID = "1LYA7rcvZS2gmGEtShluwEh4236Phnnwz-90O4X6YhQ0";
   var HOJA_OPCIONES = "Opciones";
   var HOJA_MENU = "Menú";
@@ -11,7 +10,9 @@
   var NOMBRES = { ejecutivo: "Menú Ejecutivo", corporativo: "Menú Corporativo" };
   var AVISO_DELIVERY = "El horario de delivery es de 20 a 23 hs. Ahora estamos fuera de horario, pero podés hacer tu pedido igual.";
 
-  /* ---------- helpers ---------- */ 
+  var isOrderPage = document.body.dataset.page === "pedido";
+
+  /* ---------- helpers ---------- */
   function normKey(s) {
     return String(s || "")
       .normalize("NFD")
@@ -20,7 +21,7 @@
       .toLowerCase()
       .replace(/\s+/g, " ");
   }
-  
+
   var SMALL_WORDS = { de: 1, del: 1, la: 1, el: 1, los: 1, las: 1, y: 1, en: 1, con: 1, al: 1, un: 1, una: 1, e: 1, o: 1 };
   function toTitle(s) {
     var words = String(s || "").trim().toLowerCase().replace(/\s+/g, " ").split(" ");
@@ -74,18 +75,23 @@
   var day = now.getDay();            // 0 dom .. 6 sáb
   var hour = now.getHours();
   var isWeekNoon = day >= 1 && day <= 5 && hour >= 12 && hour < 16;
-
-  
   var isDeliveryHour = hour >= 20 && hour < 23;
 
-  var pedidoForced = params.get("pedido") === "1";
-  var type = (params.get("menu") || "auto").toLowerCase();
-  if (["normal", "ejecutivo", "corporativo"].indexOf(type) < 0) type = "auto";
-  // sin parámetro: al mediodía de semana abre el Ejecutivo; si no (o si viene a pedir), La Carta
-  if (type === "auto") type = isWeekNoon && !pedidoForced ? "ejecutivo" : "normal";
+  var type;
+  if (isOrderPage) {
+    // En la página de pedidos solo se muestra La Carta (normal)
+    type = "normal";
+  } else {
+    type = (params.get("menu") || "auto").toLowerCase();
+    if (["normal", "ejecutivo", "corporativo"].indexOf(type) < 0) type = "auto";
+    // sin parámetro: al mediodía de semana abre el Ejecutivo; si no, La Carta
+    if (type === "auto") type = isWeekNoon ? "ejecutivo" : "normal";
+  }
 
   var SUBS = {
-    normal: "Cocina de horno de barro y leña · Caseros",
+    normal: isOrderPage
+      ? "La Carta · Pedidos por WhatsApp de 20 a 23 hs"
+      : "Cocina de horno de barro y leña · Caseros",
     ejecutivo: "Menú ejecutivo · días de semana al mediodía",
     corporativo: "Menú corporativo · días de semana al mediodía"
   };
@@ -95,7 +101,6 @@
   var porTipo = {};        // tipoKey -> [nameKey]
   var cart = {};           // key -> qty
   var currentType = type;
-  var activeCat = null;
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -225,7 +230,7 @@
     });
   }
   $("retry-btn").addEventListener("click", load);
-  
+
   /* ---------- render ---------- */
   function itemsFor(t) {
     function setDe(tipo) {
@@ -249,28 +254,34 @@
   }
 
   function render() {
-    var t = currentType;
+    var t = isOrderPage ? "normal" : currentType;
     $("menu-sub").textContent = SUBS[t];
 
-    // selector de los tres menús, siempre visible
+    // selector de los tres menús (solo en menu.html)
     var switchEl = $("menus-switch");
-    switchEl.hidden = false;
-    switchEl.querySelectorAll(".chip").forEach(function (c) {
-      c.classList.toggle("is-active", c.dataset.menu === t);
-      c.setAttribute("aria-pressed", String(c.dataset.menu === t));
-      c.onclick = function () { currentType = c.dataset.menu; render(); };
-    });
+    if (switchEl && !isOrderPage) {
+      switchEl.hidden = false;
+      switchEl.querySelectorAll(".chip").forEach(function (c) {
+        c.classList.toggle("is-active", c.dataset.menu === t);
+        c.setAttribute("aria-pressed", String(c.dataset.menu === t));
+        c.onclick = function () { currentType = c.dataset.menu; render(); };
+      });
+    }
 
-    // precio fijo
+    // precio fijo (solo para Ejecutivo y Corporativo en menu.html)
     var fp = $("fixed-price");
-    if (t === "ejecutivo" || t === "corporativo") {
-      fp.hidden = false;
-      fp.className = "fixed-price";
-      fp.innerHTML =
-        '<p class="fp-label">Precio fijo · por persona</p>' +
-        '<p class="fp-price">' + fmt(PRECIOS[t]) + '</p>' +
-        '<p class="fp-includes">Incluye plato principal a elección, guarnición, bebida y postre o café.</p>';
-    } else fp.hidden = true;
+    if (fp) {
+      if (!isOrderPage && (t === "ejecutivo" || t === "corporativo")) {
+        fp.hidden = false;
+        fp.className = "fixed-price";
+        fp.innerHTML =
+          '<p class="fp-label">Precio fijo · por persona</p>' +
+          '<p class="fp-price">' + fmt(PRECIOS[t]) + '</p>' +
+          '<p class="fp-includes">Incluye plato principal a elección, guarnición, bebida y postre o café.</p>';
+      } else {
+        fp.hidden = true;
+      }
+    }
 
     var items = itemsFor(t);
     var cats = catsOf(items);
@@ -278,6 +289,7 @@
     // barra de categorías
     var bar = $("cat-bar");
     bar.innerHTML = "";
+    bar.hidden = cats.length <= 1;
     if (cats.length > 1) {
       cats.forEach(function (c) {
         var b = document.createElement("button");
@@ -322,14 +334,16 @@
 
     // aviso de horario
     var aviso = $("aviso");
-    var texto = "";
-    if (t === "normal") {
-      if (!isDeliveryHour) texto = AVISO_DELIVERY;
-    } else if (!isWeekNoon) {
-      texto = "El " + NOMBRES[t] + " se sirve de lunes a viernes de 12 a 16 hs. Ahora está fuera de horario.";
+    if (aviso) {
+      var texto = "";
+      if (isOrderPage) {
+        if (!isDeliveryHour) texto = AVISO_DELIVERY;
+      } else if ((t === "ejecutivo" || t === "corporativo") && !isWeekNoon) {
+        texto = "El " + NOMBRES[t] + " se sirve de lunes a viernes de 12 a 16 hs. Ahora está fuera de horario.";
+      }
+      aviso.textContent = texto;
+      aviso.hidden = !texto;
     }
-    aviso.textContent = texto;
-    aviso.hidden = !texto;
 
     updateCartBar();
     highlightCat();
@@ -350,7 +364,7 @@
       d.textContent = o.desc;
       row.appendChild(d);
     }
-    
+
     if (showPrices) {
       var actions = document.createElement("div");
       actions.className = "dish-actions";
@@ -360,7 +374,8 @@
       p.textContent = fmt(o.precio);
       actions.appendChild(p);
 
-      if (currentType === "normal") {
+      // Los botones para agregar platos solo existen en pedido.html
+      if (isOrderPage) {
         var qty = document.createElement("div");
         qty.className = "dish-qty";
         var minus = document.createElement("button");
@@ -393,7 +408,7 @@
     return row;
   }
 
-  /* ---------- cart ---------- */
+  /* ---------- cart (solo en pedido.html) ---------- */
   function cartItems() {
     return Object.keys(cart).map(function (k) {
       var o = opciones.find(function (x) { return x.key === k; });
@@ -407,13 +422,17 @@
     return cartItems().reduce(function (s, c) { return s + c.qty; }, 0);
   }
   function updateCartBar() {
+    if (!isOrderPage) return;
     var bar = $("cart-bar");
+    if (!bar) return;
     var n = cartCount();
-    if (currentType === "normal" && n > 0) {
+    if (n > 0) {
       bar.hidden = false;
       $("cart-total").textContent = "Total: " + fmt(cartTotal());
       $("cart-count").textContent = n + (n === 1 ? " producto" : " productos");
-    } else bar.hidden = true;
+    } else {
+      bar.hidden = true;
+    }
   }
 
   /* scrollspy for category bar */
@@ -432,66 +451,66 @@
   }
   window.addEventListener("scroll", highlightCat, { passive: true });
 
-  /* ---------- order modal ---------- */
-  var modal = $("order-modal");
-  function openModal() {
-    var items = cartItems();
-    if (!items.length) return;
-    var ul = $("order-summary");
-    ul.innerHTML = "";
-    items.forEach(function (c) {
-      var li = document.createElement("li");
-      var l = document.createElement("span");
-      l.textContent = c.qty + "× " + c.item.nombre;
-      var r = document.createElement("span");
-      r.textContent = fmt(c.item.precio * c.qty);
-      li.appendChild(l); li.appendChild(r);
-      ul.appendChild(li);
-    });
-    var tot = document.createElement("li");
-    tot.className = "sum-total";
-    tot.innerHTML = "<span>Total</span><span>" + fmt(cartTotal()) + "</span>";
-    ul.appendChild(tot);
-    $("modal-aviso").textContent = AVISO_DELIVERY;
-    $("modal-aviso").hidden = isDeliveryHour;
-    modal.classList.add("is-open");
-    document.body.classList.add("menu-locked");
-    setTimeout(function () { $("modal-close").focus(); }, 50);
-  }
-  function closeModal() {
-    if (!modal.classList.contains("is-open")) return;
-    modal.classList.remove("is-open");
-    document.body.classList.remove("menu-locked");
-    $("cart-order-btn").focus();
-  }
-  $("cart-order-btn").addEventListener("click", openModal);
-  $("modal-close").addEventListener("click", closeModal);
-  $("modal-cancel").addEventListener("click", closeModal);
-  modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeModal(); });
+  /* ---------- order modal (solo en pedido.html) ---------- */
+  if (isOrderPage && $("order-modal")) {
+    var modal = $("order-modal");
+    function openModal() {
+      var items = cartItems();
+      if (!items.length) return;
+      var ul = $("order-summary");
+      ul.innerHTML = "";
+      items.forEach(function (c) {
+        var li = document.createElement("li");
+        var l = document.createElement("span");
+        l.textContent = c.qty + "× " + c.item.nombre;
+        var r = document.createElement("span");
+        r.textContent = fmt(c.item.precio * c.qty);
+        li.appendChild(l); li.appendChild(r);
+        ul.appendChild(li);
+      });
+      var tot = document.createElement("li");
+      tot.className = "sum-total";
+      tot.innerHTML = "<span>Total</span><span>" + fmt(cartTotal()) + "</span>";
+      ul.appendChild(tot);
+      $("modal-aviso").textContent = AVISO_DELIVERY;
+      $("modal-aviso").hidden = isDeliveryHour;
+      modal.classList.add("is-open");
+      document.body.classList.add("menu-locked");
+      setTimeout(function () { $("modal-close").focus(); }, 50);
+    }
+    function closeModal() {
+      if (!modal.classList.contains("is-open")) return;
+      modal.classList.remove("is-open");
+      document.body.classList.remove("menu-locked");
+      $("cart-order-btn").focus();
+    }
+    $("cart-order-btn").addEventListener("click", openModal);
+    $("modal-close").addEventListener("click", closeModal);
+    $("modal-cancel").addEventListener("click", closeModal);
+    modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeModal(); });
 
-  $("modal-send").addEventListener("click", function () {
-    var nombre = $("f-nombre").value.trim();
-    var dir = $("f-direccion").value.trim();
-    var acl = $("f-aclaracion").value.trim();
-    var ok = true;
-    $("f-nombre").classList.toggle("field-error", !nombre);
-    $("err-nombre").style.display = nombre ? "none" : "block";
-    $("f-direccion").classList.toggle("field-error", !dir);
-    $("err-direccion").style.display = dir ? "none" : "block";
-    ok = !!(nombre && dir);
-    if (!ok) { $(nombre ? "f-direccion" : "f-nombre").focus(); return; }
+    $("modal-send").addEventListener("click", function () {
+      var nombre = $("f-nombre").value.trim();
+      var dir = $("f-direccion").value.trim();
+      var acl = $("f-aclaracion").value.trim();
+      $("f-nombre").classList.toggle("field-error", !nombre);
+      $("err-nombre").style.display = nombre ? "none" : "block";
+      $("f-direccion").classList.toggle("field-error", !dir);
+      $("err-direccion").style.display = dir ? "none" : "block";
+      if (!(nombre && dir)) { $(nombre ? "f-direccion" : "f-nombre").focus(); return; }
 
-    var lines = ["Hola Barro Comedor, quiero hacer un pedido:", ""];
-    cartItems().forEach(function (c) {
-      lines.push(c.qty + "x " + c.item.nombre);
+      var lines = ["Hola Barro Comedor, quiero hacer un pedido:", ""];
+      cartItems().forEach(function (c) {
+        lines.push(c.qty + "x " + c.item.nombre);
+      });
+      lines.push("", "Nombre: " + nombre);
+      lines.push("Dirección: " + dir);
+      if (acl) lines.push("Aclaraciones: " + acl);
+      // El mensaje no lleva precios (el total lo ve el usuario al armar el pedido)
+      window.open("https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(lines.join("\n")), "_blank");
     });
-    lines.push("", "Nombre: " + nombre);
-    lines.push("Dirección: " + dir);
-    if (acl) lines.push("Aclaraciones: " + acl);
-    // El mensaje no lleva precios (el total lo ve el usuario al armar el pedido)
-    window.open("https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(lines.join("\n")), "_blank");
-  });
+  }
 
   load();
 })();

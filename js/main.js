@@ -87,14 +87,22 @@
   discover("assets/Lugar/lugar", 12, function (src) {
     lugar.push(src);
     if (!heroSlider) return;
+    var isFirst = slides.length === 0;
     var d = document.createElement("div");
-    d.className = slides.length ? "slide" : "slide is-active";
+    d.className = isFirst && reduceMotion ? "slide is-active" : "slide";
     var img = document.createElement("img");
     img.src = src;
     img.alt = "";
     d.appendChild(img);
     heroSlider.appendChild(d);
     slides.push(d);
+    if (isFirst && !reduceMotion) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          d.classList.add("is-active");
+        });
+      });
+    }
   });
 
   if (!reduceMotion) {
